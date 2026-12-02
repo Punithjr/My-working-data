@@ -36,3 +36,26 @@ test('scheduled backup creates an independent verified snapshot without modifyin
   assert.notEqual(invalid.status,0,'missing or nested source must be rejected');
  }finally{fs.rmSync(source,{recursive:true,force:true});fs.rmSync(backups,{recursive:true,force:true});fs.rmSync(restored,{recursive:true,force:true});}
 });
+
+test('a damaged backup cannot be verified or partly restored', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'beo-restore-integrity-'));
+  try {
+    const office = path.join(temp, 'office');
+    const backup = path.join(temp, 'backup');
+    const restore = path.join(temp, 'restore');
+    fs.mkdirSync(office);
+    fs.mkdirSync(restore);
+    fs.writeFileSync(path.join(office, 'sample.txt'), 'synthetic office record');
+    const run = (...args) => spawnSync(process.execPath, [path.join(__dirname, 'backup.cjs'), ...args], { encoding: 'utf8' });
+
+    assert.equal(run('backup', backup, office).status, 0);
+    assert.equal(run('verify', backup).status, 0);
+    fs.writeFileSync(path.join(backup, 'sample.txt'), 'altered');
+    assert.notEqual(run('verify', backup).status, 0);
+    assert.notEqual(run('restore', backup, restore).status, 0);
+    assert.deepEqual(fs.readdirSync(restore), []);
+    assert.equal(fs.readFileSync(path.join(office, 'sample.txt'), 'utf8'), 'synthetic office record');
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});

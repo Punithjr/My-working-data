@@ -1244,7 +1244,7 @@ class RelationalDatabase {
   private isInitialized = false;
 
   constructor() {
-    const dataDir = path.join(process.cwd(), 'data');
+    const dataDir = path.join(process.env.BEO_DATA_ROOT || process.cwd(), 'data');
     if (!fs.existsSync(dataDir)) {
       try {
         fs.mkdirSync(dataDir, { recursive: true });
@@ -1253,6 +1253,12 @@ class RelationalDatabase {
       }
     }
     this.dbPath = path.join(dataDir, 'gov_memorandum_db.json');
+    if (process.env.BEO_DESKTOP === '1' && !fs.existsSync(this.dbPath)) {
+      const legacyPath = path.join(process.cwd(), 'data', 'gov_memorandum_db.json');
+      if (fs.existsSync(legacyPath)) {
+        fs.copyFileSync(legacyPath, this.dbPath, fs.constants.COPYFILE_EXCL);
+      }
+    }
     this.data = this.loadData();
     this.isInitialized = true;
   }
