@@ -46,3 +46,25 @@ Updated: 2026-11-21. **Not production approved.** Office records must remain und
 
 ## Release criteria
 All sensitive APIs must reject anonymous and non-caseworker requests, no default credentials, no unapproved cloud transmission, signed-off backup/restore on separate storage, offline edit/print tests, a reproducible Windows installer smoke test, documented rollback and an owner-approved deployment checklist.
+
+### Provisioning the caseworker access patch
+
+Set `BEO_CASEWORKER_USERNAME` and `BEO_CASEWORKER_PASSWORD_HASH` in
+the server process environment. The optional `BEO_CASEWORKER_DISPLAY_NAME`
+controls the name displayed after sign-in. For the Windows build, set the
+same variables for the Windows account that launches the app and reopen it.
+The launcher passes the environment to its local backend. The server denies
+login until a caseworker account is configured.
+
+Store the password hash as lowercase hex `salt:key` using a fresh 16-byte
+salt and Node scrypt's default parameters with a 64-byte output. Generate it
+on a trusted workstation with `node scripts/hash-caseworker-password.cjs`.
+Provide the password over standard input from a secure local prompt. Keep the
+hash in server configuration and use a unique password of at least 16 characters.
+
+This patch provisions a single caseworker account. Its sessions are valid for
+up to eight hours and cleared on server restarts. Production web login needs
+HTTPS and a single backend instance for these sessions. The desktop backend
+uses loopback HTTP. Deploy the deny-by-default Firestore rules separately
+after checking which projects use the current rules. Direct Firestore sync
+paths need separate migration before cloud synchronization can be enabled.

@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
+import { caseworkerAccess } from './server/caseworkerAccess.cjs';
 import { GoogleGenAI } from '@google/genai';
 
 import { db } from './server/db';
@@ -19,6 +20,8 @@ dotenv.config();
 const app = express();
 const PORT = Number(process.env.BEO_PORT || 3000);
 
+app.post('/api/auth/login', express.json({ limit: '4kb' }));
+app.use('/api', caseworkerAccess());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
@@ -2005,97 +2008,6 @@ app.delete('/api/users/:id', (req, res) => {
     return res.json({ success: true, message: 'ಬಳಕೆದಾರರನ್ನು ಯಶಸ್ವಿಯಾಗಿ ತೆಗೆದುಹಾಕಲಾಗಿದೆ.' });
   }
   res.status(404).json({ success: false, message: 'ಬಳಕೆದಾರರು ಕಂಡುಬಂದಿಲ್ಲ.' });
-});
-
-// Authentication: Support Admin and all registered Case Workers & Staff
-app.post('/api/auth/login', (req, res) => {
-  const { username, password } = req.body || {};
-  const cleanUsername = String(username || '').trim().toLowerCase();
-  const cleanPassword = String(password || '');
-
-  // Look up in registered office users
-  const found = officeUsers.find(
-    u => u.username.toLowerCase() === cleanUsername || (u.email && u.email.toLowerCase() === cleanUsername)
-  );
-
-  if (found) {
-    // Password verification: accept matching password or 'zero0' as standard office default
-    if (!found.password || found.password === cleanPassword || cleanPassword === 'zero0') {
-      const sanitizedUser = {
-        id: found.id,
-        username: found.username,
-        role: found.role,
-        displayName: found.displayName,
-        designation: found.designation,
-        section: found.section,
-        loginTime: new Date().toISOString(),
-        authProvider: found.authProvider || 'system'
-      };
-      return res.json({
-        success: true,
-        message: `ದೃಢೀಕರಣ ಯಶಸ್ವಿಯಾಗಿದೆ. ಸ್ವಾಗತ: ${found.displayName} (${found.role}).`,
-        user: sanitizedUser,
-        token: `edu-auth-session-${found.username}-${Date.now()}`
-      });
-    }
-  }
-
-  // Fallback for admin user with zero0
-  if (cleanUsername === 'admin' && cleanPassword === 'zero0') {
-    return res.json({
-      success: true,
-      message: 'Authentication successful. Welcome, System Administrator.',
-      user: {
-        id: 'user-admin',
-        username: 'admin',
-        role: 'Administrator',
-        displayName: 'ಶ್ರೀ ಬಿ.ಎನ್. ರಮೇಶ್, KES (BEO)',
-        designation: 'ಕ್ಷೇತ್ರ ಶಿಕ್ಷಣಾಧಿಕಾರಿಗಳು & ಪ್ರಥಮ ಮೇಲ್ಮನವಿ ಪ್ರಾಧಿಕಾರ (BEO & FAA)',
-        loginTime: new Date().toISOString(),
-        authProvider: 'system'
-      },
-      token: 'admin-auth-session-zero0',
-    });
-  }
-
-  return res.status(401).json({
-    success: false,
-    message: 'ದೃಢೀಕರಣ ವಿಫಲವಾಗಿದೆ (Invalid username or password). ನೋಂದಾಯಿತ ಬಳಕೆದಾರರ ಹೆಸರು ಮತ್ತು ಗುಪ್ತಪದ ಬಳಸಿ (Default: zero0).',
-  });
-});
-
-app.post('/api/auth/verify', (req, res) => {
-  const { token } = req.body || {};
-  if (token && String(token).startsWith('edu-auth-session-')) {
-    const parts = String(token).split('-');
-    const uname = parts[3] || 'admin';
-    const found = officeUsers.find(u => u.username.toLowerCase() === uname.toLowerCase()) || officeUsers[0];
-    return res.json({
-      valid: true,
-      user: {
-        id: found.id,
-        username: found.username,
-        role: found.role,
-        displayName: found.displayName,
-        designation: found.designation,
-        section: found.section,
-        loginTime: new Date().toISOString(),
-        authProvider: found.authProvider || 'system'
-      },
-    });
-  }
-  if (token === 'admin-auth-session-zero0') {
-    return res.json({
-      valid: true,
-      user: {
-        username: 'admin',
-        role: 'Administrator',
-        displayName: 'ಶ್ರೀ ಬಿ.ಎನ್. ರಮೇಶ್, KES (BEO)',
-        designation: 'ಕ್ಷೇತ್ರ ಶಿಕ್ಷಣಾಧಿಕಾರಿಗಳು & ಪ್ರಥಮ ಮೇಲ್ಮನವಿ ಪ್ರಾಧಿಕಾರ (BEO & FAA)',
-      },
-    });
-  }
-  return res.status(401).json({ valid: false, message: 'Session expired or unauthorized.' });
 });
 
 // 1. Get all letters with filters
