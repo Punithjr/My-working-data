@@ -42,7 +42,9 @@ async function start() {
  // The installed Electron executable is used as the Node runtime. A missing or
  // quarantined executable must be handled as a launch failure, not an uncaught
  // main-process exception (spawn emits an asynchronous 'error' event).
- // app.getAppPath() resolves to app.asar in packaged builds; it is a file, not a working directory.\n // Windows CreateProcess reports ENOENT when spawn() receives that invalid cwd.\n const executable=process.execPath;
+ // app.getAppPath() resolves to app.asar in packaged builds; it is a file, not a working directory.
+ // Windows CreateProcess reports ENOENT when spawn() receives that invalid cwd.
+ const executable=process.execPath;
  if(!fs.existsSync(executable)){
   dialog.showErrorBox('BEO E-Office', 'Application executable is missing: '+executable+'\\nRepair or reinstall the desktop application. Office records are unchanged.');
   app.quit();return;
@@ -73,6 +75,10 @@ async function start() {
  window.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith('http://127.0.0.1:'+PORT+'/'))event.preventDefault();});
  window.webContents.setWindowOpenHandler(({url})=>{if(url.startsWith('https://'))require('electron').shell.openExternal(url);return {action:'deny'};});
 }
-app.whenReady().then(start);
+app.whenReady().then(start).catch((error) => {
+ console.error('Desktop startup failed:', error);
+ dialog.showErrorBox('BEO E-Office', 'Unable to start the desktop application: ' + error.message);
+ app.quit();
+});
 app.on('window-all-closed',()=>app.quit());
 app.on('before-quit',()=>{if(child&&!child.killed)child.kill();});
