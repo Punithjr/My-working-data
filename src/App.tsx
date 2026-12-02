@@ -134,19 +134,18 @@ export function deduplicateEmployees(list: Employee[]): Employee[] {
 }
 
 export default function App() {
-  // Authentication State: 5 registered authorized users & Google/password auth
-  const [currentUser, setCurrentUser] = useState<AdminAuthUser | null>(() => {
-    try {
-      const saved = localStorage.getItem('edu_efms_auth_user') || sessionStorage.getItem('edu_efms_auth_user');
-      const token = localStorage.getItem('edu_efms_auth_token') || sessionStorage.getItem('edu_efms_auth_token');
-      if (saved && (token === 'admin-auth-session-zero0' || token?.startsWith('edu-auth-session-') || token?.startsWith('google-auth-session-'))) {
-        return JSON.parse(saved);
-      }
-    } catch (e) {
-      console.error('Failed to parse saved auth session:', e);
-    }
-    return null;
-  });
+  const [currentUser, setCurrentUser] = useState<AdminAuthUser | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/auth/session', { signal: controller.signal })
+      .then(async response => response.ok ? (await response.json()).user : null)
+      .then(user => { if (!controller.signal.aborted) setCurrentUser(user); })
+      .catch(() => {})
+      .finally(() => { if (!controller.signal.aborted) setCheckingSession(false); });
+    return () => controller.abort();
+  }, []);
 
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [isAiChatOpen, setIsAiChatOpen] = useState(false);
@@ -432,7 +431,14 @@ export default function App() {
     showToast(`ಸ್ವಾಗತ! (Welcome) ${user.displayName || user.username} (${user.role})`);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST' });
+      if (!response.ok) throw new Error('Sign-out failed');
+    } catch {
+      showToast('ಲಾಗೌಟ್ ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.');
+      return;
+    }
     localStorage.removeItem('edu_efms_auth_user');
     localStorage.removeItem('edu_efms_auth_token');
     sessionStorage.removeItem('edu_efms_auth_user');
@@ -1170,6 +1176,8 @@ export default function App() {
   };
 
   // If not authenticated, show Admin Login Gate
+  if (checkingSession) return <div role="status">ಲಾಗಿನ್ ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…</div>;
+
   if (!currentUser) {
     return (
       <>
