@@ -848,7 +848,7 @@ export default function App() {
   // Open Letter Studio prefilled with a letter to reply to
   const handleOpenDrafterWithLetter = (letter: EducationLetter) => {
     setDrafterPrefillLetter(letter);
-    setActiveTab('drafter');
+    setActiveTab(letter.direction === 'inward' ? 'generalLetter' : 'drafter');
   };
 
   // Calculate quick metrics for badges
@@ -1914,7 +1914,8 @@ export default function App() {
       <LetterEntryModal
         isOpen={isEntryModalOpen}
         initialLetter={editingLetter}
-        employees={employees}
+        sourceLetters={visibleLetters}
+        employees={visibleEmployees}
         onClose={() => {
           setIsEntryModalOpen(false);
           setEditingLetter(null);

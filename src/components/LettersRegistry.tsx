@@ -610,7 +610,7 @@ export const LettersRegistry: React.FC<LettersRegistryProps> = ({
               onChange={e => setCorrespondenceFilter(e.target.value)}
               className="w-full rounded-lg border border-stone-200 bg-stone-50 p-2 text-xs">
               <option value="all">ಎಲ್ಲ ಪತ್ರಗಳ ವರ್ಗಗಳು</option>
-              {correspondenceGroups.map(group => <option key={group.value} value={group.value}>{group.label}</option>)}
+              {correspondenceGroups.map(group => <option key={group.value} value={group.value}>{activeTab === 'inward' || activeTab === 'outward' ? group[activeTab] : group.label}</option>)}
             </select>
           </div>
 
