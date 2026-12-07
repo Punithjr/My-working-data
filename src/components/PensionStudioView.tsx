@@ -1907,6 +1907,13 @@ export const PensionStudioView: React.FC<PensionStudioViewProps> = ({
 
           {/* Quick Metrics */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <a
+              href={`${import.meta.env.BASE_URL}templates/teacher-retirement-sample.xlsx`}
+              download
+              className="rounded-lg border border-stone-600 bg-stone-800 px-3 py-2 font-bold text-amber-200 hover:bg-stone-700"
+            >
+              ಮಾದರಿ ನಿವೃತ್ತಿ Excel ಡೌನ್‌ಲೋಡ್
+            </a>
             <div className="bg-stone-800/80 px-3 py-1.5 rounded-lg border border-stone-700">
               <span className="text-stone-400 block text-[10px]">ಒಟ್ಟು ಪ್ರಕರಣಗಳು</span>
               <span className="font-bold text-base text-amber-400 font-mono-code">{stats.total}</span>
