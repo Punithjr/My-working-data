@@ -3383,9 +3383,9 @@ export const PensionStudioView: React.FC<PensionStudioViewProps> = ({
                         </div>
                       </button>
 
-                      <button
+                      {editingCaseId && formData.retirementAgeYears === 65 && <button
                         type="button"
-                        onClick={() => handleRetirementAgeChange(65)}
+                        disabled
                         className={`p-2.5 rounded-lg border-2 text-left cursor-pointer transition-all ${
                           formData.retirementAgeYears === 65
                             ? 'bg-indigo-100 border-indigo-600 shadow-sm text-indigo-950 font-bold'
@@ -3399,7 +3399,7 @@ export const PensionStudioView: React.FC<PensionStudioViewProps> = ({
                         <div className="text-[10px] text-stone-500 mt-0.5 font-normal">
                           ಯುಜಿಸಿ / ವಿಶ್ವವಿದ್ಯಾಲಯ / ಕಾಲೇಜು ಪ್ರಾಧ್ಯಾಪಕರು / ವೈದ್ಯಕೀಯ ವಿಶೇಷ ವೃಂದ
                         </div>
-                      </button>
+                      </button>}
                     </div>
 
                     {/* Verification Live Details */}

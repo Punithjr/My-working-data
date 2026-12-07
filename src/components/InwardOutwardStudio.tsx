@@ -42,6 +42,13 @@ import {
   ExternalLink
 } from 'lucide-react';
 
+const correspondenceGroups = [
+  { value: 'correspondence:authority', label: 'ಮೇಲಧಿಕಾರಿಗಳು' },
+  { value: 'correspondence:employee', label: 'ನೌಕರರಿಗೆ' },
+  { value: 'correspondence:headteacher', label: 'ಮುಖ್ಯ ಶಿಕ್ಷಕರು' },
+  { value: 'correspondence:school', label: 'ಶಾಲೆಗಳು' },
+];
+
 interface InwardOutwardStudioProps {
   initialMode?: 'inward' | 'outward';
   letters: EducationLetter[];
@@ -69,6 +76,8 @@ export const InwardOutwardStudio: React.FC<InwardOutwardStudioProps> = ({
 }) => {
   const [activeMode, setActiveMode] = useState<'inward' | 'outward'>(initialMode);
   const [searchQuery, setSearchQuery] = useState('');
+  const [correspondenceFilter, setCorrespondenceFilter] = useState('all');
+  const [correspondenceGroup, setCorrespondenceGroup] = useState('');
   const [selectedSection, setSelectedSection] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [selectedDispatchMode, setSelectedDispatchMode] = useState<string>('all');
@@ -129,6 +138,7 @@ export const InwardOutwardStudio: React.FC<InwardOutwardStudioProps> = ({
   // Open modal for new entry
   const handleOpenNewModal = (mode: 'inward' | 'outward') => {
     setEditingLetter(null);
+    setCorrespondenceGroup('');
     const today = new Date().toISOString().split('T')[0];
     const academicYear = `${new Date().getFullYear()}-${String(new Date().getFullYear() + 1).slice(-2)}`;
     
@@ -195,6 +205,7 @@ export const InwardOutwardStudio: React.FC<InwardOutwardStudioProps> = ({
   // Open modal for editing
   const handleOpenEditModal = (letter: EducationLetter) => {
     setEditingLetter(letter);
+    setCorrespondenceGroup(correspondenceGroups.find(group => letter.tags?.includes(group.value))?.value ?? '');
     setFormData({
       inwardNumber: letter.inwardNumber || letter.referenceNumber || '',
       outwardNumber: letter.outwardNumber || letter.referenceNumber || '',
@@ -264,7 +275,13 @@ export const InwardOutwardStudio: React.FC<InwardOutwardStudioProps> = ({
         remarks: formData.remarks,
         bodyText: formData.bodyText,
         attachments: formData.attachments,
-        tags: [activeMode, formData.section, formData.priority],
+        tags: [
+          ...(editingLetter?.tags ?? []).filter(tag =>
+            !correspondenceGroups.some(group => group.value === tag) &&
+            tag !== editingLetter?.direction && tag !== editingLetter?.section && tag !== editingLetter?.priority),
+          activeMode, formData.section, formData.priority,
+          ...(correspondenceGroup ? [correspondenceGroup] : []),
+        ],
       };
 
       if (editingLetter) {
@@ -289,6 +306,7 @@ export const InwardOutwardStudio: React.FC<InwardOutwardStudioProps> = ({
   // Filtered by search and dropdowns
   const filteredLetters = useMemo(() => {
     return currentLetters.filter(l => {
+      if (correspondenceFilter !== 'all' && !l.tags?.includes(correspondenceFilter)) return false;
       // Search
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -331,7 +349,7 @@ export const InwardOutwardStudio: React.FC<InwardOutwardStudioProps> = ({
 
       return true;
     });
-  }, [currentLetters, searchQuery, selectedSection, selectedStatus, selectedDispatchMode, startDate, endDate, activeMode]);
+  }, [currentLetters, correspondenceFilter, searchQuery, selectedSection, selectedStatus, selectedDispatchMode, startDate, endDate, activeMode]);
 
   // Copy reference number
   const handleCopy = (text: string, id: string) => {
@@ -566,6 +584,15 @@ export const InwardOutwardStudio: React.FC<InwardOutwardStudioProps> = ({
               className="w-full pl-9 pr-3 py-2 bg-stone-50 border border-stone-200 rounded-lg text-xs focus:ring-2 focus:ring-sky-900 focus:outline-none"
             />
           </div>
+
+          <select aria-label="ಪತ್ರಗಳ ವರ್ಗ" value={correspondenceFilter}
+            onChange={e => setCorrespondenceFilter(e.target.value)}
+            className="w-full rounded-lg border border-stone-200 bg-stone-50 p-2 text-xs">
+            <option value="all">ಎಲ್ಲ ಪತ್ರಗಳ ವರ್ಗಗಳು</option>
+            {correspondenceGroups.map(group => (
+                  <option key={group.value} value={group.value}>{group.label}</option>
+                ))}
+          </select>
 
           {/* Section Filter */}
           <div>
@@ -803,7 +830,7 @@ export const InwardOutwardStudio: React.FC<InwardOutwardStudioProps> = ({
                               {letter.recipientName || 'ಸ್ವೀಕರಿಸುವವರು'}
                             </div>
                             <div className="text-[11px] text-stone-600 leading-tight">
-                              {letter.recipientDepartment}
+                              {[letter.recipientDesignation, letter.recipientDepartment].filter(Boolean).join(' · ')}
                             </div>
                             <div className="text-[10px] text-stone-500 font-mono">
                               ಆದೇಶ ಸಂ: {letter.referenceNumber}
@@ -1111,6 +1138,31 @@ export const InwardOutwardStudio: React.FC<InwardOutwardStudioProps> = ({
                     </div>
                   </div>
 
+                  <select aria-label="ನೌಕರರ ಹೆಸರು ಅಥವಾ KGID" value=""
+                onChange={e => {
+                  const employee = employees.find(item => item.id === e.target.value);
+                  if (employee) setFormData(current => ({
+                    ...current,
+                    recipientName: employee.fullName,
+                    recipientDesignation: employee.designation,
+                    recipientDepartment: employee.officeLocation,
+                  }));
+                }}
+                className="w-full rounded-lg border border-stone-300 bg-white p-2 text-xs">
+                <option value="">ನೌಕರರನ್ನು ಆಯ್ಕೆ ಮಾಡಿ (ಹೆಸರು / KGID)</option>
+                {employees.map(employee => (
+                  <option key={employee.id} value={employee.id}>
+                    {[employee.fullName, employee.kgidNumber, employee.designation].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
+              </select>
+                  <label className="block text-stone-700 font-bold">
+                    ಸ್ವೀಕರಿಸುವವರ ಹುದ್ದೆ
+                    <input value={formData.recipientDesignation}
+                      onChange={e => setFormData(current => ({ ...current, recipientDesignation: e.target.value }))}
+                      className="mt-1 w-full rounded-lg border border-stone-300 bg-stone-50 p-2 text-xs" />
+                  </label>
+
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <label className="block text-stone-700 font-bold mb-1">
@@ -1163,6 +1215,17 @@ export const InwardOutwardStudio: React.FC<InwardOutwardStudioProps> = ({
                   </div>
                 </>
               )}
+
+              <label className="block text-stone-700 font-bold">
+                ಪತ್ರದ ವರ್ಗ
+                <select value={correspondenceGroup} onChange={e => setCorrespondenceGroup(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-stone-300 bg-stone-50 p-2 text-xs">
+                  <option value="">ವರ್ಗ ಆಯ್ಕೆ ಮಾಡಿ</option>
+                  {correspondenceGroups.map(group => (
+                  <option key={group.value} value={group.value}>{group.label}</option>
+                ))}
+                </select>
+              </label>
 
               {/* Subject */}
               <div>
@@ -1416,7 +1479,7 @@ export const InwardOutwardStudio: React.FC<InwardOutwardStudioProps> = ({
                     {viewingLetter.direction === 'inward' ? 'ಸ್ವೀಕರಿಸಿದ ಕಛೇರಿ (Recipient)' : 'ಯಾರಿಗೆ ರವಾನಿಸಲಾಗಿದೆ (Recipient)'}
                   </span>
                   <div className="font-bold text-stone-900 mt-1">{viewingLetter.recipientName}</div>
-                  <div className="text-stone-600 text-[11px]">{viewingLetter.recipientDepartment}</div>
+                  <div className="text-stone-600 text-[11px]">{[viewingLetter.recipientDesignation, viewingLetter.recipientDepartment].filter(Boolean).join(' · ')}</div>
                   {viewingLetter.dispatchMode && (
                     <div className="text-emerald-700 text-[10px] font-semibold mt-1">
                       ವಿಧಾನ: {viewingLetter.dispatchMode}

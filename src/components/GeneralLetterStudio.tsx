@@ -640,10 +640,29 @@ export const GeneralLetterStudio: React.FC<GeneralLetterStudioProps> = ({
                 ಪತ್ರ ಯಾರಿಗೆ (Recipient - ಇವರಿಗೆ / ರಿಗೆ):
               </span>
 
+              <select aria-label="ನೌಕರರ ಹೆಸರು ಅಥವಾ KGID" value=""
+                onChange={e => {
+                  const employee = employees.find(item => item.id === e.target.value);
+                  if (employee) setFormData(current => ({
+                    ...current,
+                    recipientOfficer: employee.fullName,
+                    recipientDesignation: employee.designation,
+                    recipientOffice: employee.officeLocation,
+                  }));
+                }}
+                className="w-full rounded-lg border border-stone-300 bg-white p-2 text-xs">
+                <option value="">ನೌಕರರನ್ನು ಆಯ್ಕೆ ಮಾಡಿ (ಹೆಸರು / KGID)</option>
+                {employees.map(employee => (
+                  <option key={employee.id} value={employee.id}>
+                    {[employee.fullName, employee.kgidNumber, employee.designation].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
+              </select>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
-                  placeholder="ಅಧಿಕಾರಿಯ ಹೆಸರು & ಹುದ್ದೆ (Officer Name & Designation)"
+                  placeholder="ಸ್ವೀಕರಿಸುವವರ ಹೆಸರು (Recipient Name)"
                   value={formData.recipientOfficer}
                   onChange={e => setFormData({ ...formData, recipientOfficer: e.target.value })}
                   className="w-full rounded-lg border border-stone-300 bg-white p-2 text-xs"
