@@ -1,3 +1,4 @@
+import { correspondenceGroups } from '../data/correspondenceGroups';
 import React, { useState, useEffect } from 'react';
 import { 
   EducationLetter, 
@@ -39,6 +40,7 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
   onSave,
   employees = [],
 }) => {
+  const [correspondenceGroup, setCorrespondenceGroup] = useState('');
   const [direction, setDirection] = useState<'inward' | 'outward'>('inward');
   const [referenceNumber, setReferenceNumber] = useState('');
   const [fileNumber, setFileNumber] = useState('');
@@ -72,6 +74,7 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    setCorrespondenceGroup(correspondenceGroups.find(group => initialLetter?.tags?.includes(group.value))?.value ?? '');
     if (initialLetter) {
       setDirection(initialLetter.direction);
       setReferenceNumber(initialLetter.referenceNumber);
@@ -94,7 +97,7 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
       setFinancialAmount(initialLetter.financialAmount ? String(initialLetter.financialAmount) : '');
       setBodyText(initialLetter.bodyText);
       setEndorsementsText(initialLetter.endorsements ? initialLetter.endorsements.join('\n') : '');
-      setTagsInput(initialLetter.tags.join(', '));
+      setTagsInput((initialLetter.tags ?? []).filter(tag => !correspondenceGroups.some(group => group.value === tag)).join(', '));
       setAttachments(initialLetter.attachments || []);
       setLinkedOrderNumber(initialLetter.linkedOrderNumber || '');
       setLinkedOrderId(initialLetter.linkedOrderId || '');
@@ -208,7 +211,7 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
         financialAmount: financialAmount ? parseFloat(financialAmount) : undefined,
         bodyText,
         endorsements: parsedEndorsements,
-        tags: parsedTags,
+        tags: [...parsedTags, ...(correspondenceGroup ? [correspondenceGroup] : [])],
         attachments,
         linkedOrderNumber: linkedOrderNumber.trim() || undefined,
         linkedOrderId: linkedOrderId.trim() || undefined,
@@ -573,11 +576,36 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
               />
             </div>
 
+            <label className="block font-bold text-stone-800">
+              ಪತ್ರದ ವರ್ಗ
+              <select value={correspondenceGroup} onChange={e => setCorrespondenceGroup(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-stone-300 p-2 text-xs">
+                <option value="">ವರ್ಗ ಆಯ್ಕೆ ಮಾಡಿ</option>
+                {correspondenceGroups.map(group => <option key={group.value} value={group.value}>{group.label}</option>)}
+              </select>
+            </label>
+
             {/* Recipient */}
             <div className="space-y-2">
               <h4 className="font-bold text-stone-800 uppercase tracking-wider text-[10px]">
                 {direction === 'inward' ? 'Addressed To / Directorate Cell' : 'Target Recipient'}
               </h4>
+              {direction === 'outward' && <select aria-label="ನೌಕರರ ಹೆಸರು ಅಥವಾ KGID" value=""
+                onChange={e => {
+                  const employee = employees.find(item => item.id === e.target.value);
+                  if (!employee) return;
+                  setRecipientName(employee.fullName);
+                  setRecipientDesignation(employee.designation);
+                  setRecipientDepartment(employee.officeLocation);
+                }}
+                className="w-full rounded-lg border border-stone-300 p-2 text-xs">
+                <option value="">ನೌಕರರನ್ನು ಆಯ್ಕೆ ಮಾಡಿ (ಹೆಸರು / KGID)</option>
+                {employees.map(employee => (
+                  <option key={employee.id} value={employee.id}>
+                    {[employee.fullName, employee.kgidNumber, employee.designation].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
+              </select>}
               <input
                 type="text"
                 value={recipientName}

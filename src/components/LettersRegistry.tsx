@@ -1,3 +1,4 @@
+import { correspondenceGroups } from '../data/correspondenceGroups';
 import React, { useState, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import { EducationLetter, LetterCategory, DepartmentSection, LetterPriority, LetterStatus, Employee, MasterDocketFile } from '../types';
@@ -63,6 +64,7 @@ export const LettersRegistry: React.FC<LettersRegistryProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'all' | 'inward' | 'outward' | 'urgent' | 'overdue' | 'orderBased'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [correspondenceFilter, setCorrespondenceFilter] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedSection, setSelectedSection] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
@@ -122,6 +124,8 @@ export const LettersRegistry: React.FC<LettersRegistryProps> = ({
         if (!letter.linkedOrderNumber && letter.category !== 'Government Order (GO)') return false;
       }
 
+      if (correspondenceFilter !== 'all' && !letter.tags?.includes(correspondenceFilter)) return false;
+
       // Dropdown filters
       if (selectedCategory !== 'all' && letter.category !== selectedCategory) return false;
       if (selectedSection !== 'all' && letter.section !== selectedSection) return false;
@@ -147,7 +151,7 @@ export const LettersRegistry: React.FC<LettersRegistryProps> = ({
 
       return true;
     });
-  }, [letters, activeTab, selectedCategory, selectedSection, selectedStatus, selectedFileFilter, searchQuery]);
+  }, [letters, activeTab, correspondenceFilter, selectedCategory, selectedSection, selectedStatus, selectedFileFilter, searchQuery]);
 
   // Selected Letters for Multi-Selection & Bulk Actions
   const [selectedLetterIds, setSelectedLetterIds] = useState<Set<string>>(new Set());
@@ -601,6 +605,15 @@ export const LettersRegistry: React.FC<LettersRegistryProps> = ({
             />
           </div>
 
+          <div className="lg:col-span-3">
+            <select aria-label="ಪತ್ರಗಳ ವರ್ಗ" value={correspondenceFilter}
+              onChange={e => setCorrespondenceFilter(e.target.value)}
+              className="w-full rounded-lg border border-stone-200 bg-stone-50 p-2 text-xs">
+              <option value="all">ಎಲ್ಲ ಪತ್ರಗಳ ವರ್ಗಗಳು</option>
+              {correspondenceGroups.map(group => <option key={group.value} value={group.value}>{group.label}</option>)}
+            </select>
+          </div>
+
           {/* Category filter */}
           <div className="lg:col-span-3">
             <select
@@ -873,7 +886,7 @@ export const LettersRegistry: React.FC<LettersRegistryProps> = ({
                       {letter.recipientName}
                     </span>
                     <span className="text-[11px] text-stone-500 truncate block">
-                      {letter.recipientDepartment}
+                      {[letter.recipientDesignation, letter.recipientDepartment].filter(Boolean).join(' · ')}
                     </span>
                   </div>
 
