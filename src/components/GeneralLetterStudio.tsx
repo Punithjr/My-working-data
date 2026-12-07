@@ -1482,7 +1482,7 @@ export const GeneralLetterStudio: React.FC<GeneralLetterStudioProps> = ({
             date: formData.date,
             subject: formData.subject,
             reference: formData.reference,
-            recipient: formData.recipientOfficer ? `${formData.recipientOfficer}\n${formData.recipientOffice}` : formData.recipientOffice,
+            recipient: [formData.recipientOfficer, formData.recipientDesignation, formData.recipientOffice].filter(Boolean).join('\n'),
             bodyHtml: activeLetterRecord?.bodyHtml || `<p class="indent-8 text-justify leading-relaxed">${formData.mainContent || 'ಕಚೇರಿ ಆಡಳಿತಾತ್ಮಕ ವಿಷಯ.'}</p>`,
             endorsements: formData.copiesTo ? formData.copiesTo.split('\n') : [],
           }}
