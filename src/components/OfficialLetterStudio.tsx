@@ -87,7 +87,7 @@ const KARNATAKA_LETTER_TYPES = [
     key: 'child_care_leave',
     title: 'ಶಿಶುಪಾಲನ ರಜೆ ಆದೇಶ',
     english: 'Child Care Leave (CCL)',
-    desc: 'ಮಹಿಳಾ ನೌಕರರಿಗೆ ಗರಿಷ್ಠ 120 ದಿನಗಳ ಶಿಶುಪಾಲನ ರಜೆ ಮಂಜೂರಾತಿ',
+    desc: 'ಮಹಿಳಾ ನೌಕರರಿಗೆ ಶಿಶುಪಾಲನ ರಜೆ ಮಂಜೂರಾತಿ',
     category: 'ರಜೆ ಆದೇಶ',
     iconColor: 'text-pink-600 bg-pink-50 border-pink-200',
   },

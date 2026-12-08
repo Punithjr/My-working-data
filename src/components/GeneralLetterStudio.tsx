@@ -1,3 +1,4 @@
+import { authorityRecipients, correspondenceGroups } from '../data/correspondenceGroups';
 import { OfficeReferencePicker } from './OfficeReferencePicker';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
@@ -46,7 +47,8 @@ import {
   GeneralLetterCategory, 
   GeneralLetterFormData, 
   GeneralLetterOfficialType,
-  Employee, 
+  Employee,
+  SchoolInstitution,
   MasterDocketFile 
 } from '../types';
 import { PrintPreviewModal } from './PrintPreviewModal';
@@ -93,6 +95,22 @@ export const GeneralLetterStudio: React.FC<GeneralLetterStudioProps> = ({
   files = [],
   onCreateDocketFile,
 }) => {
+  const [recipientGroup, setRecipientGroup] = useState('#correspondence:employee');
+  const [schools, setSchools] = useState<SchoolInstitution[]>([]);
+  const isSchoolRecipient = recipientGroup === '#correspondence:school' || recipientGroup === '#correspondence:headteacher';
+
+  useEffect(() => {
+    if (!isSchoolRecipient) return;
+    const controller = new AbortController();
+    fetch('/api/schools', { signal: controller.signal })
+      .then(response => response.ok ? response.json() : { schools: [] })
+      .then(data => setSchools(Array.isArray(data.schools) ? data.schools : []))
+      .catch(() => {
+        if (!controller.signal.aborted) setSchools([]);
+      });
+    return () => controller.abort();
+  }, [isSchoolRecipient]);
+
   // State: Selected File Docket (Mandatory File-First Workflow)
   const [selectedFileId, setSelectedFileId] = useState<string>(() => {
     if (prefilledLetter?.fileId) return prefilledLetter.fileId;
@@ -109,7 +127,7 @@ export const GeneralLetterStudio: React.FC<GeneralLetterStudioProps> = ({
 
   // Form Data
   const [formData, setFormData] = useState<GeneralLetterFormData>({
-    letterType: 'ಸಾಮಾನ್ಯ ಅಧಿಕೃತ ಪತ್ರ',
+    letterType: prefilledLetter?.direction === 'inward' ? 'ಉತ್ತರ ಪತ್ರ' : 'ಸಾಮಾನ್ಯ ಅಧಿಕೃತ ಪತ್ರ',
     language: 'kannada',
     fileId: activeFile?.id || '',
     fileNumber: activeFile?.fileNumber || '57',
@@ -118,8 +136,13 @@ export const GeneralLetterStudio: React.FC<GeneralLetterStudioProps> = ({
     recipientDesignation: '',
     recipientOffice: 'ಸರ್ಕಾರಿ ಶಾಲೆ / ಕಚೇರಿ, ಭದ್ರಾವತಿ',
     recipientAddress: 'ಭದ್ರಾವತಿ ತಾಲ್ಲೂಕು, ಶಿವಮೊಗ್ಗ ಜಿಲ್ಲೆ',
-    subject: '',
-    reference: '', // Strictly optional
+    subject: prefilledLetter?.subject || '',
+    reference: prefilledLetter?.direction === 'inward'
+      ? [
+          prefilledLetter.senderLetterNo || prefilledLetter.referenceNumber,
+          prefilledLetter.senderLetterDate || prefilledLetter.dateReceivedOrIssued,
+        ].filter(Boolean).join(' · ')
+      : prefilledLetter?.reference || '',
     mainContent: '',
     actionRequired: '',
     deadline: '',
@@ -640,10 +663,72 @@ export const GeneralLetterStudio: React.FC<GeneralLetterStudioProps> = ({
                 ಪತ್ರ ಯಾರಿಗೆ (Recipient - ಇವರಿಗೆ / ರಿಗೆ):
               </span>
 
+              <label className="block font-bold text-stone-700">
+                ಪತ್ರದ ವರ್ಗ
+                <select value={recipientGroup} onChange={e => setRecipientGroup(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-stone-300 p-2 text-xs">
+                  {correspondenceGroups.map(group => <option key={group.value} value={group.value}>{group.outward}</option>)}
+                </select>
+              </label>
+              <p className="text-stone-600">{correspondenceGroups.find(group => group.value === recipientGroup)?.outwardHelp}</p>
+              {recipientGroup === '#correspondence:authority' && (
+                <select aria-label="ಮೇಲಧಿಕಾರಿಗಳ ಕಚೇರಿ" value=""
+                  className="w-full rounded-lg border border-stone-300 p-2 text-xs"
+                  onChange={e => {
+                    if (!e.target.value) return;
+                    const authority = authorityRecipients[Number(e.target.value)];
+                    if (!authority) return;
+                    setFormData(current => ({ ...current, recipientOfficer: '', recipientDesignation: authority.designation,
+                      recipientOffice: authority.office, recipientAddress: '' }));
+                  }}>
+                  <option value="">ಮೇಲಧಿಕಾರಿಗಳ ಕಚೇರಿ ಆಯ್ಕೆ ಮಾಡಿ</option>
+                  {authorityRecipients.map((authority, index) => (
+                    <option key={authority.designation} value={index}>{authority.designation} · {authority.office}</option>
+                  ))}
+                </select>
+              )}
+              {isSchoolRecipient && (
+                <select aria-label="ಶಾಲೆ" value="" className="w-full rounded-lg border border-stone-300 p-2 text-xs"
+                  onChange={e => {
+                    const school = schools.find(item => item.id === e.target.value);
+                    if (!school) return;
+                    const headteacher = recipientGroup === '#correspondence:headteacher';
+                    setFormData(current => ({ ...current,
+                      recipientOfficer: headteacher ? school.hmName || 'ಮುಖ್ಯ ಶಿಕ್ಷಕರು' : '',
+                      recipientDesignation: headteacher && school.hmName ? 'ಮುಖ್ಯ ಶಿಕ್ಷಕರು' : '',
+                      recipientOffice: school.schoolName,
+                      recipientAddress: school.address || school.locationCluster,
+                    }));
+                  }}>
+                  <option value="">ಶಾಲೆ ಆಯ್ಕೆ ಮಾಡಿ ಅಥವಾ ವಿವರ ನಮೂದಿಸಿ</option>
+                  {schools.map(school => (
+                    <option key={school.id} value={school.id}>{[school.schoolName, school.udiseCode].filter(Boolean).join(' · ')}</option>
+                  ))}
+                </select>
+              )}
+              {recipientGroup === '#correspondence:employee' && <select aria-label="ನೌಕರರ ಹೆಸರು ಅಥವಾ KGID" value=""
+                onChange={e => {
+                  const employee = employees.find(item => item.id === e.target.value);
+                  if (employee) setFormData(current => ({
+                    ...current,
+                    recipientOfficer: employee.fullName,
+                    recipientDesignation: employee.designation,
+                    recipientOffice: employee.officeLocation,
+                  }));
+                }}
+                className="w-full rounded-lg border border-stone-300 bg-white p-2 text-xs">
+                <option value="">ನೌಕರರನ್ನು ಆಯ್ಕೆ ಮಾಡಿ (ಹೆಸರು / KGID)</option>
+                {employees.map(employee => (
+                  <option key={employee.id} value={employee.id}>
+                    {[employee.fullName, employee.kgidNumber, employee.designation].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
+              </select>}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
-                  placeholder="ಅಧಿಕಾರಿಯ ಹೆಸರು & ಹುದ್ದೆ (Officer Name & Designation)"
+                  placeholder="ಸ್ವೀಕರಿಸುವವರ ಹೆಸರು (Recipient Name)"
                   value={formData.recipientOfficer}
                   onChange={e => setFormData({ ...formData, recipientOfficer: e.target.value })}
                   className="w-full rounded-lg border border-stone-300 bg-white p-2 text-xs"
@@ -1463,7 +1548,7 @@ export const GeneralLetterStudio: React.FC<GeneralLetterStudioProps> = ({
             date: formData.date,
             subject: formData.subject,
             reference: formData.reference,
-            recipient: formData.recipientOfficer ? `${formData.recipientOfficer}\n${formData.recipientOffice}` : formData.recipientOffice,
+            recipient: [formData.recipientOfficer, formData.recipientDesignation, formData.recipientOffice, formData.recipientAddress].filter(Boolean).join('\n'),
             bodyHtml: activeLetterRecord?.bodyHtml || `<p class="indent-8 text-justify leading-relaxed">${formData.mainContent || 'ಕಚೇರಿ ಆಡಳಿತಾತ್ಮಕ ವಿಷಯ.'}</p>`,
             endorsements: formData.copiesTo ? formData.copiesTo.split('\n') : [],
           }}

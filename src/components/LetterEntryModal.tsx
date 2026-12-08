@@ -1,3 +1,4 @@
+import { authorityRecipients, correspondenceGroups } from '../data/correspondenceGroups';
 import React, { useState, useEffect } from 'react';
 import { 
   EducationLetter, 
@@ -7,7 +8,8 @@ import {
   LetterStatus, 
   ConfidentialityLevel,
   DocumentAttachment,
-  Employee
+  Employee,
+  SchoolInstitution
 } from '../types';
 import { 
   X, 
@@ -30,6 +32,7 @@ interface LetterEntryModalProps {
   onClose: () => void;
   onSave: (letterData: Partial<EducationLetter>) => Promise<void>;
   employees?: Employee[];
+  sourceLetters?: EducationLetter[];
 }
 
 export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
@@ -38,7 +41,17 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
   onClose,
   onSave,
   employees = [],
+  sourceLetters = [],
 }) => {
+  const [correspondenceGroup, setCorrespondenceGroup] = useState('');
+  const [schools, setSchools] = useState<SchoolInstitution[]>([]);
+  const [schoolLoadFailed, setSchoolLoadFailed] = useState(false);
+  const [sourceLetterNo, setSourceLetterNo] = useState('');
+  const [sourceLetterDate, setSourceLetterDate] = useState('');
+  const [outwardNumber, setOutwardNumber] = useState('');
+  const [trackingNumber, setTrackingNumber] = useState('');
+  const [dispatchMode, setDispatchMode] = useState<EducationLetter['dispatchMode']>();
+  const selectedGroup = correspondenceGroups.find(group => group.value === correspondenceGroup);
   const [direction, setDirection] = useState<'inward' | 'outward'>('inward');
   const [referenceNumber, setReferenceNumber] = useState('');
   const [fileNumber, setFileNumber] = useState('');
@@ -72,6 +85,12 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    setCorrespondenceGroup(correspondenceGroups.find(group => initialLetter?.tags?.includes(group.value))?.value ?? '');
+    setSourceLetterNo(initialLetter?.senderLetterNo ?? '');
+    setSourceLetterDate(initialLetter?.senderLetterDate ?? '');
+    setOutwardNumber(initialLetter?.outwardNumber ?? '');
+    setTrackingNumber(initialLetter?.trackingNumber ?? '');
+    setDispatchMode(initialLetter?.dispatchMode);
     if (initialLetter) {
       setDirection(initialLetter.direction);
       setReferenceNumber(initialLetter.referenceNumber);
@@ -94,7 +113,7 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
       setFinancialAmount(initialLetter.financialAmount ? String(initialLetter.financialAmount) : '');
       setBodyText(initialLetter.bodyText);
       setEndorsementsText(initialLetter.endorsements ? initialLetter.endorsements.join('\n') : '');
-      setTagsInput(initialLetter.tags.join(', '));
+      setTagsInput((initialLetter.tags ?? []).filter(tag => !correspondenceGroups.some(group => group.value === tag)).join(', '));
       setAttachments(initialLetter.attachments || []);
       setLinkedOrderNumber(initialLetter.linkedOrderNumber || '');
       setLinkedOrderId(initialLetter.linkedOrderId || '');
@@ -137,6 +156,25 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
     }
     setErrors({});
   }, [initialLetter, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const controller = new AbortController();
+    setSchoolLoadFailed(false);
+    fetch('/api/schools', { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error('School directory unavailable');
+        return response.json();
+      })
+      .then(data => setSchools(Array.isArray(data.schools) ? data.schools : []))
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setSchools([]);
+          setSchoolLoadFailed(true);
+        }
+      });
+    return () => controller.abort();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -189,6 +227,12 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
       await onSave({
         direction,
         referenceNumber,
+        inwardNumber: direction === 'inward' ? initialLetter?.inwardNumber || referenceNumber : '',
+        outwardNumber: direction === 'outward' ? outwardNumber || referenceNumber : '',
+        senderLetterNo: sourceLetterNo,
+        senderLetterDate: sourceLetterDate,
+        trackingNumber: direction === 'outward' ? trackingNumber : '',
+        dispatchMode: direction === 'outward' ? dispatchMode : undefined,
         fileNumber,
         subject,
         category,
@@ -208,7 +252,7 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
         financialAmount: financialAmount ? parseFloat(financialAmount) : undefined,
         bodyText,
         endorsements: parsedEndorsements,
-        tags: parsedTags,
+        tags: [...parsedTags, ...(correspondenceGroup ? [correspondenceGroup] : [])],
         attachments,
         linkedOrderNumber: linkedOrderNumber.trim() || undefined,
         linkedOrderId: linkedOrderId.trim() || undefined,
@@ -343,6 +387,58 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
                 className="w-full px-3 py-2 bg-stone-50 border border-stone-300 rounded-lg font-mono text-xs focus:ring-1 focus:ring-stone-400 focus:outline-hidden"
               />
             </div>
+          </div>
+
+          {direction === 'outward' && sourceLetters.some(letter => letter.direction === 'inward') && (
+            <label className="block font-semibold text-stone-700">
+              ಉತ್ತರ ಅಥವಾ ಜ್ಞಾಪನೆಗೆ ಮೂಲ ಪತ್ರ
+              <select value="" className="mt-1 w-full rounded-lg border border-stone-300 p-2"
+                onChange={e => {
+                  const source = sourceLetters.find(letter => letter.id === e.target.value);
+                  if (!source) return;
+                  setSourceLetterNo(source.senderLetterNo || source.referenceNumber);
+                  setSourceLetterDate(source.senderLetterDate || source.dateReceivedOrIssued);
+                  setFileNumber(source.fileNumber);
+                  if (!subject.trim()) setSubject(source.subject);
+                }}>
+                <option value="">ಮೂಲ ಆವಕ ಪತ್ರವನ್ನು ಆಯ್ಕೆ ಮಾಡಿ</option>
+                {sourceLetters.filter(letter => letter.direction === 'inward').map(letter => (
+                  <option key={letter.id} value={letter.id}>{letter.referenceNumber} · {letter.subject}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label>ಮೂಲ ಪತ್ರ / ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ
+              <input className="mt-1 w-full rounded-lg border border-stone-300 p-2" value={sourceLetterNo}
+                onChange={e => setSourceLetterNo(e.target.value)} />
+            </label>
+            <label>ಮೂಲ ಪತ್ರ / ಉಲ್ಲೇಖ ದಿನಾಂಕ
+              <input type="date" className="mt-1 w-full rounded-lg border border-stone-300 p-2" value={sourceLetterDate}
+                onChange={e => setSourceLetterDate(e.target.value)} />
+            </label>
+            {direction === 'outward' && <>
+              <label>ಜಾವಕ ಸಂಖ್ಯೆ
+                <input className="mt-1 w-full rounded-lg border border-stone-300 p-2" value={outwardNumber}
+                  onChange={e => setOutwardNumber(e.target.value)} />
+              </label>
+              <label>ರವಾನೆ ವಿಧಾನ
+                <select className="mt-1 w-full rounded-lg border border-stone-300 p-2" value={dispatchMode ?? ''}
+                  onChange={e => setDispatchMode((e.target.value || undefined) as EducationLetter['dispatchMode'])}>
+                  <option value="">ಆಯ್ಕೆ ಮಾಡಿ</option>
+                  <option value="Registered Post">ನೋಂದಾಯಿತ ಅಂಚೆ</option>
+                  <option value="Speed Post">ಸ್ಪೀಡ್ ಪೋಸ್ಟ್</option>
+                  <option value="Ordinary Post">ಸಾಮಾನ್ಯ ಅಂಚೆ</option>
+                  <option value="By Hand / Peon Book">ಕೈ ಮೂಲಕ</option>
+                  <option value="Email">ಇ-ಮೇಲ್</option>
+                  <option value="WhatsApp / Digital">ಡಿಜಿಟಲ್</option>
+                </select>
+              </label>
+              <label>ಟ್ರ್ಯಾಕಿಂಗ್ ಸಂಖ್ಯೆ
+                <input className="mt-1 w-full rounded-lg border border-stone-300 p-2" value={trackingNumber}
+                  onChange={e => setTrackingNumber(e.target.value)} />
+              </label>
+            </>}
           </div>
 
           {/* Subject */}
@@ -573,11 +669,78 @@ export const LetterEntryModal: React.FC<LetterEntryModalProps> = ({
               />
             </div>
 
+            <label className="block font-bold text-stone-800">
+              ಪತ್ರದ ವರ್ಗ
+              <select value={correspondenceGroup} onChange={e => setCorrespondenceGroup(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-stone-300 p-2 text-xs">
+                <option value="">ವರ್ಗ ಆಯ್ಕೆ ಮಾಡಿ</option>
+                {correspondenceGroups.map(group => <option key={group.value} value={group.value}>{group[direction]}</option>)}
+              </select>
+            </label>
+
+            {selectedGroup && <p className="text-stone-600">
+              {direction === 'inward' ? selectedGroup.inwardHelp : selectedGroup.outwardHelp}
+            </p>}
+
             {/* Recipient */}
             <div className="space-y-2">
               <h4 className="font-bold text-stone-800 uppercase tracking-wider text-[10px]">
-                {direction === 'inward' ? 'Addressed To / Directorate Cell' : 'Target Recipient'}
+                {direction === 'inward' ? 'ಸ್ವೀಕರಿಸುವ ಕಚೇರಿ' : 'ಇವರಿಗೆ'}
               </h4>
+              {direction === 'outward' && correspondenceGroup === '#correspondence:employee' && <select aria-label="ನೌಕರರ ಹೆಸರು ಅಥವಾ KGID" value=""
+                onChange={e => {
+                  const employee = employees.find(item => item.id === e.target.value);
+                  if (!employee) return;
+                  setRecipientName(employee.fullName);
+                  setRecipientDesignation(employee.designation);
+                  setRecipientDepartment(employee.officeLocation);
+                }}
+                className="w-full rounded-lg border border-stone-300 p-2 text-xs">
+                <option value="">ನೌಕರರನ್ನು ಆಯ್ಕೆ ಮಾಡಿ (ಹೆಸರು / KGID)</option>
+                {employees.map(employee => (
+                  <option key={employee.id} value={employee.id}>
+                    {[employee.fullName, employee.kgidNumber, employee.designation].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
+              </select>}
+              {direction === 'outward' && correspondenceGroup === '#correspondence:authority' && (
+                <select aria-label="ಮೇಲಧಿಕಾರಿಗಳ ಕಚೇರಿ" value=""
+                  className="w-full rounded-lg border border-stone-300 p-2"
+                  onChange={e => {
+                    if (!e.target.value) return;
+                    const authority = authorityRecipients[Number(e.target.value)];
+                    if (!authority) return;
+                    setRecipientName('');
+                    setRecipientDesignation(authority.designation);
+                    setRecipientDepartment(authority.office);
+                  }}>
+                  <option value="">ಮೇಲಧಿಕಾರಿಗಳ ಕಚೇರಿ ಆಯ್ಕೆ ಮಾಡಿ</option>
+                  {authorityRecipients.map((authority, index) => (
+                    <option key={authority.designation} value={index}>{authority.designation} · {authority.office}</option>
+                  ))}
+                </select>
+              )}
+              {direction === 'outward' && ['#correspondence:headteacher', '#correspondence:school'].includes(correspondenceGroup) && (
+                <select aria-label="ಶಾಲೆ" value="" className="w-full rounded-lg border border-stone-300 p-2"
+                  onChange={e => {
+                    const school = schools.find(item => item.id === e.target.value);
+                    if (!school) return;
+                    const headteacher = correspondenceGroup === '#correspondence:headteacher';
+                    setRecipientName(headteacher ? school.hmName || 'ಮುಖ್ಯ ಶಿಕ್ಷಕರು' : school.schoolName);
+                    setRecipientDesignation(headteacher && school.hmName ? 'ಮುಖ್ಯ ಶಿಕ್ಷಕರು' : '');
+                    setRecipientDepartment([
+                      headteacher ? school.schoolName : '',
+                      school.address || school.locationCluster,
+                    ].filter(Boolean).join(', '));
+                  }}>
+                  <option value="">{schoolLoadFailed ? 'ಶಾಲೆ ಪಟ್ಟಿಯು ಲಭ್ಯವಿಲ್ಲ. ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ.' : 'ಶಾಲೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ'}</option>
+                  {schools.map(school => (
+                    <option key={school.id} value={school.id}>
+                      {[school.schoolName, school.udiseCode, school.locationCluster].filter(Boolean).join(' · ')}
+                    </option>
+                  ))}
+                </select>
+              )}
               <input
                 type="text"
                 value={recipientName}

@@ -1,3 +1,4 @@
+import { PensionWorkbookPanel } from './PensionWorkbookPanel';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   ResponsiveContainer, 
@@ -1883,6 +1884,7 @@ export const PensionStudioView: React.FC<PensionStudioViewProps> = ({
 
   return (
     <div className="space-y-4 max-w-7xl mx-auto px-2 sm:px-4 pb-12 font-sans">
+      <PensionWorkbookPanel pensionCase={selectedCase} />
       {/* Top Banner / Hero */}
       <div className="bg-gradient-to-r from-stone-900 via-stone-800 to-amber-950 text-white rounded-xl p-4 sm:p-5 border-2 border-stone-800 shadow-[4px_4px_0px_#2b2b2b]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -3390,9 +3392,9 @@ export const PensionStudioView: React.FC<PensionStudioViewProps> = ({
                         </div>
                       </button>
 
-                      <button
+                      {editingCaseId && formData.retirementAgeYears === 65 && <button
                         type="button"
-                        onClick={() => handleRetirementAgeChange(65)}
+                        disabled
                         className={`p-2.5 rounded-lg border-2 text-left cursor-pointer transition-all ${
                           formData.retirementAgeYears === 65
                             ? 'bg-indigo-100 border-indigo-600 shadow-sm text-indigo-950 font-bold'
@@ -3406,7 +3408,7 @@ export const PensionStudioView: React.FC<PensionStudioViewProps> = ({
                         <div className="text-[10px] text-stone-500 mt-0.5 font-normal">
                           ಯುಜಿಸಿ / ವಿಶ್ವವಿದ್ಯಾಲಯ / ಕಾಲೇಜು ಪ್ರಾಧ್ಯಾಪಕರು / ವೈದ್ಯಕೀಯ ವಿಶೇಷ ವೃಂದ
                         </div>
-                      </button>
+                      </button>}
                     </div>
 
                     {/* Verification Live Details */}

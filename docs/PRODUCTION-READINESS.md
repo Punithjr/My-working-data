@@ -46,3 +46,12 @@ Updated: 2026-11-21. **Not production approved.** Office records must remain und
 
 ## Release criteria
 All sensitive APIs must reject anonymous and non-caseworker requests, no default credentials, no unapproved cloud transmission, signed-off backup/restore on separate storage, offline edit/print tests, a reproducible Windows installer smoke test, documented rollback and an owner-approved deployment checklist.
+
+## 2026-12-07 follow-up
+
+- Vite build #74 and Windows installer #41 passed for main commit `4ca5fad`. Record a clean Windows install, upgrade, Kannada print, Word/PDF export, and restore with synthetic records before rollout.
+- Verify all four correspondence groups in the incoming and outgoing registers, employee selection using name or KGID, designation in the printed recipient block, and reopening older letters.
+- Issue #4 tracks public-repository data cleanup after a protected copy is confirmed. PR #11 covers caseworker access, PR #12 verified backup and OfficeData migration, and PR #13 optional encrypted Gmail delivery after its login, backup, OAuth and mail-test dependencies are ready.
+- Test offline edits across restart and reconnection, including duplicate retry and concurrent edits. Secure cloud synchronization remains tracked in issue #7.
+- Compare PENSION-STATE output with the original worksheet, including retirement date, qualifying service, pension, DCRG, commutation and family pension.
+- Confirm the official child-care leave order before changing the quota. The letter description omits the previously hardcoded limit. The memorandum quota is unchanged.
